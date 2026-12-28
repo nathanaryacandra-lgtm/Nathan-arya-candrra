@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Misteri 12 Hari di Rumah Tua</title>
+<style>
+:root{--paper:#e9e4d3;--ink:#1d2b2a;--brass:#c49a45;--wall:#14211f;--bad:#a5452f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#22302e;--ink:#ece6d4}}
+*{box-sizing:border-box;margin:0;touch-action:none;user-select:none;-webkit-user-select:none}
+body{position:fixed;inset:0;overflow:hidden;background:var(--wall);font:15px/1.45 "Alegreya Sans",Georgia,sans-serif;color:var(--ink)}
+canvas#game{display:block;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;background:var(--paper);border-bottom:3px solid var(--brass)}
+#day{font-size:20px;font-weight:700}
+#mini{position:fixed;right:8px;top:calc(84px + env(safe-area-inset-top));border:2px solid var(--brass);width:124px}
+#msg{position:fixed;left:10px;right:140px;top:calc(84px + env(safe-area-inset-top));background:var(--paper);padding:6px 8px;display:none}
+button{font:inherit;padding:10px 12px;background:var(--paper);color:var(--ink);border:2px solid var(--brass);border-radius:6px;cursor:pointer}
+#btns{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#joy{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;border:2px solid var(--brass);background:#fff2}
+#knob{position:absolute;left:33px;top:33px;width:40px;height:40px;border-radius:50%;background:var(--brass)}
+#dlg{position:fixed;inset:0;background:#000b;display:none;padding:14px;z-index:9}
+#box{background:var(--paper);margin:auto;width:100%;max-width:640px;max-height:100%;overflow:auto;padding:16px;touch-action:pan-y}
+#box *{touch-action:pan-y}#box canvas{width:100%}#box button{margin:8px 6px 0 0}
+.pol{background:#fbf9f2;color:#222;padding:6px 8px 10px;margin-top:8px;box-shadow:2px 3px 0 #0005}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="day"></div><div id="stat"></div></div>
+<canvas id="mini" width="124" height="100"></canvas><div id="msg"></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="btns"><button data-a="shoot">📷 Foto</button><button data-a="use">✋ Aksi</button><button data-a="map">🗺️ Peta</button><button data-a="gal">🖼️ Bukti</button><button data-a="wait" id="wait">⏳ Waktu</button><button data-a="run" id="run">🏃 Lari</button></div>
+<div id="dlg"><div id="box"></div></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+/* ===== CONFIG ===== */
+let CFG={caseTitle:'Misteri 12 Hari di Rumah Tua',daySystem:{maxDays:12,hudFormat:'Hari ke: {day}',phasesPerDay:['Pagi','Sore','Malam']},evidenceSystem:{counterFormat:'{collected} / {total}',allowRetake:true},mapSystem:{showMinimap:true,fullMapKey:'KeyM',showRemainingEvidenceHints:true,locations:[]},day12Chase:{pursuitSpeedMultiplier:1.15,playerSprintStamina:100,hidingSpotsEnabled:true}};
+let GFX={lighting:{ambientLightLevel:.25,flashlightIntensity:1.25,brightness:1},graphics:{vignette:true}};
+let FLT={displayFilterMode:'censored_safe',modes:{censored_safe:{useAudioCueInstead:true,hideFlashRedScreen:true}}};
+
+/* ===== DATABASE 37 BUKTI: nama|hari muncul|petunjuk|hari berubah|petunjuk baru ===== */
+const ROOMS=[
+{id:'foyer',name:'Ruang Tamu',c:1,r:1,from:1,ev:[
+'Buku tamu|1|Gunawan tercatat datang pukul 19.00, jam pulang kosong.',
+'Jam dinding|1|Jarum berhenti di 21.15.|6|Jam ternyata dimundurkan: ada bekas jari pada kaca.',
+'Gelas tertinggal|1|Dua gelas teh, satu belum disentuh.',
+'Payung basah|3|Inisial G pada gagang.',
+'Foto keluarga|7|Gunawan berdiri memegang koper arsip.']},
+{id:'study',name:'Ruang Kerja',c:0,r:1,from:1,ev:[
+'Kursi Tuan Hendra|1|Kursi bergeser ke arah jendela.',
+'Agenda meja|1|"21.00 — bicarakan selisih kas."',
+'Pena tanpa tutup|1|Tintanya hijau, bukan milik korban.',
+'Laci terbuka|2|Buku kas tahun ini hilang.',
+'Surat ancaman palsu|4|Tulisan meniru Bima, tetapi bertinta hijau.',
+'Rekaman telepon|8|Suara korban: "Besok saya lapor, Gun."']},
+{id:'kitchen',name:'Dapur',c:2,r:1,from:2,ev:[
+'Jadwal dapur|2|Darman belanja pukul 20.00 sampai 21.30.',
+'Nota pasar|2|Nota pukul 20.47 menguatkan alibi Darman.',
+'Cangkir tamu|2|Disiapkan untuk tamu yang tidak pamit.',
+'Kunci pintu belakang|4|Masih tergantung: tidak ada yang lewat sini.',
+'Lap bernoda tinta|6|Noda tinta hijau.']},
+{id:'archive',name:'Ruang Arsip',c:0,r:0,from:3,ev:[
+'Map audit|3|Audit dijadwalkan pekan depan.',
+'Buku kas ganda|3|Dua angka berbeda untuk bulan sama.',
+'Surat utang Bima|3|Sudah dicap LUNAS oleh Tuan Hendra.',
+'Kuitansi fiktif|5|Ditandatangani akuntan keluarga.',
+'Draf wasiat|7|Ratna tetap ahli waris: ia tak punya motif baru.',
+'Stempel akuntan|9|Bantalan stempel bertinta hijau.']},
+{id:'upstairs_hall',name:'Lorong Atas',c:1,r:0,from:4,ev:[
+'Lampu mati|4|Sekring dicabut, bukan putus.',
+'Jejak sepatu|4|Sol bergaris, ukuran 43.',
+'Tiket bioskop Ratna|4|Ratna keluar rumah 19.30–22.00.',
+'Jendela tak terkunci|6|Menghadap taman belakang.',
+'Kamera lorong|10|Sosok membawa koper pukul 21.40.']},
+{id:'storage',name:'Gudang',c:2,r:0,from:5,ev:[
+'Sepatu bergaris|5|Ukuran 43, disembunyikan di peti.',
+'Kotak sekring|5|Ada serat sarung tangan.',
+'Sarung tangan|5|Bernoda tinta hijau.',
+'Koper terkunci|7|Berlabel G.|10|Koper terbuka: kosong, buku kas dipindahkan.',
+'Abu kertas|9|Sisa halaman buku kas.']},
+{id:'garden_gate',name:'Taman & Gerbang Utama',c:0,r:2,from:1,ev:[
+'Jejak di tanah|1|Menuju jendela, sol bergaris.',
+'Daftar gerbang|1|Mobil akuntan keluar pukul 21.45.',
+'Kancing jas|3|Jatuh di bawah jendela.',
+'Bekas ban|5|Mobil diparkir tersembunyi.',
+'Catatan penjaga|10|"Pak Gunawan kembali membawa kunci cadangan."']}];
+const HIDE=[],ITEMS=[];
+const ox=r=>r.id==='garden_gate'?1:r.c*10+1, oy=r=>r.r*8+1;
+function build(){ITEMS.length=0;HIDE.length=0;
+ROOMS.forEach(r=>{const g=r.id==='garden_gate';r.ev.forEach((s,k)=>{const a=s.split('|'),o=g?[[2,2],[8,5],[14,2],[21,5],[27,2]][k]:[[1,1],[7,1],[1,5],[7,5],[4,1],[4,5]][k];
+ITEMS.push({r,n:a[0],d:+a[1],t:a[2],u:+a[3]||0,t2:a[4],x:ox(r)+o[0]+.5,y:oy(r)+o[1]+.5})});
+(g?[[4,5],[24,4]]:[[6,3]]).forEach(o=>HIDE.push({x:ox(r)+o[0]+.5,y:oy(r)+o[1]+.5}))})}
+
+/* ===== PETA ===== */
+const W=31,H=25,DOORS=[];
+[4,12].forEach(y=>[10,20].forEach(x=>DOORS.push({x,y})));
+[8,16].forEach(y=>[5,15,25].forEach(x=>DOORS.push({x,y})));
+const roomAt=(x,y)=>y>=17?ROOMS[6]:ROOMS.find(r=>r.r===Math.floor(y/8)&&r.c===Math.floor(x/10));
+const doorAt=(x,y)=>DOORS.find(d=>d.x===x&&d.y===y);
+function solid(x,y){x=Math.floor(x);y=Math.floor(y);
+ if(x<1||y<1||x>=W-1||y>=H-1)return true;
+ const d=doorAt(x,y);
+ if(d){const v=d.x%10===0;return Math.max(roomAt(v?x-1:x,v?y:y-1).from,roomAt(v?x+1:x,v?y:y+1).from)>day()}
+ return y===8||y===16||(y<16&&x%10===0)}
+function path(a,b,chaser){const s=(a.y|0)*W+(a.x|0),t=(b.y|0)*W+(b.x|0),prev={[s]:-1},q=[s];
+ for(let i=0;i<q.length&&!(t in prev);i++){const c=q[i];for(const d of[1,-1,W,-W]){const n=c+d,x=n%W,y=n/W|0,dr=chaser&&doorAt(x,y);
+  if(n in prev||solid(x,y)||(dr&&dr.bar>0))continue;prev[n]=c;q.push(n)}}
+ const out=[];if(t in prev)for(let c=t;c!==s;c=prev[c])out.unshift({x:c%W+.5,y:(c/W|0)+.5});return out}
+
+/* ===== STATE & HARI ===== */
+let S,C=null,cps={},keys={},joy={x:0,y:0},runBtn=false,paused=false,msgT=0,flash=0;
+const day=()=>Math.min(CFG.daySystem.maxDays,1+Math.floor(S.p/3));
+const count=()=>Object.keys(S.ph).length;
+const copy=o=>JSON.parse(JSON.stringify(o));
+function newGame(){S={p:0,half:0,ph:{},x:15.5,y:12.5};C=null;cps={1:copy(S)};close();
+ show(`<h2>${CFG.caseTitle}</h2><p>Tuan Hendra ditemukan meninggal di Ruang Kerja. Tersangka: Ratna (putrinya), Bima (keponakan), Darman (pengurus rumah), dan Gunawan (akuntan keluarga).</p><p>Kumpulkan 37 foto bukti sebelum Hari ke-12. Setiap 2 foto baru menghabiskan 1 fase waktu.</p><p>Gerak: WASD/panah. Foto: klik bukti, F, atau tombol. E: sembunyi/tutup pintu. M: peta. G: galeri. T: lewati waktu. Shift: lari.</p>`,[['Mulai menyelidiki',close]])}
+function load(d){S=copy(cps[d]);C=null;DOORS.forEach(q=>q.bar=0);close();if(d>=CFG.daySystem.maxDays)startChase()}
+function advance(){const old=day();S.p++;S.half=0;const d=1+Math.floor(S.p/3);
+ if(d!==old){cps[d]=copy(S);say(CFG.daySystem.hudFormat.replace('{day}',d)+'. Periksa peta untuk bukti dan ruangan baru.')}
+ if(d>=CFG.daySystem.maxDays&&!C)startChase()}
+const pending=(it,i)=>day()>=it.d&&(!S.ph[i]||(CFG.evidenceSystem.allowRetake&&it.u&&day()>=it.u&&S.ph[i]!==it.t2));
+function shoot(at){if(C||paused)return;const rm=roomAt(S.x,S.y);let best=-1,bd=1e9;
+ ITEMS.forEach((it,i)=>{if(!pending(it,i)||it.r!==rm||Math.hypot(it.x-S.x,it.y-S.y)>4.5)return;
+  const d=at?Math.hypot(it.x-at.x,it.y-at.y):Math.hypot(it.x-S.x,it.y-S.y);if(d<bd&&(!at||d<1)){bd=d;best=i}});
+ if(best<0)return say('Tidak ada bukti dalam jangkauan bidikan. Dekati tanda ✦.');
+ const it=ITEMS[best],fresh=!S.ph[best];S.ph[best]=it.u&&day()>=it.u?it.t2:it.t;flash=.25;tone(900,0,.05);
+ say(`📷 ${it.n}: ${S.ph[best]}`);if(fresh&&++S.half>=2)advance()}
+
+/* ===== PENGEJARAN HARI 12 ===== */
+function startChase(){const c=CFG.day12Chase;S.x=15.5;S.y=12.5;
+ C={x:25.5,y:4.5,delay:5,last:null,way:[],think:0,key:false,hid:false,seen:false,st:c.playerSprintStamina,bars:3,beep:0};
+ show(`<h2>Hari ke-12: pelaku kembali</h2><p>Gunawan datang untuk merebut foto bukti Anda. Ambil <b>kunci gerbang</b> di Ruang Arsip, lalu capai Gerbang Utama di taman bawah.</p><p>E di dekat lemari (kotak cokelat) untuk sembunyi. E di dekat pintu untuk menahannya 10 detik (3 kali). Jangan sembunyi saat ia sudah dekat dan melihat Anda.</p><p>Foto terkumpul: ${count()} / 37.</p>`,[['Lari sekarang',close]])}
+const KEY={x:5.5,y:4.5},GATE={x:15.5,y:23.5};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function sees(a,b){const d=dist(a,b);if(d>8)return false;for(let i=1;i<d*3;i++){const t=i/(d*3),x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,q=doorAt(x|0,y|0);if(solid(x,y)||(q&&q.bar>0))return false}return true}
+function use(){if(paused)return;
+ if(C&&C.hid){C.hid=false;C.seen=false;return say('Keluar dari persembunyian.')}
+ if(CFG.day12Chase.hidingSpotsEnabled&&HIDE.some(h=>dist(h,S)<1.2)){if(!C)return say('Lemari kosong. Bisa dipakai bersembunyi nanti.');
+  C.hid=true;C.seen=dist(C,S)<3.5&&sees(C,S);return say(C.seen?'Ia melihat Anda masuk! Keluar (E) dan lari!':'Bersembunyi. Tunggu ia menjauh.')}
+ const d=C&&DOORS.find(q=>dist({x:q.x+.5,y:q.y+.5},S)<1.6);
+ if(d&&C.bars>0&&!d.bar){d.bar=10;C.bars--;C.think=0;return say('Pintu ditahan 10 detik.')}
+ say('Tidak ada yang bisa dipakai di sini.')}
+function chase(dt){DOORS.forEach(d=>d.bar=Math.max(0,(d.bar||0)-dt));
+ if(!C.key&&dist(S,KEY)<1){C.key=true;say('Kunci gerbang didapat. Ke Gerbang Utama!')}
+ if(C.key&&dist(S,GATE)<1.1)return finish();
+ if((C.delay-=dt)>0)return;
+ const see=!C.hid&&sees(C,S);if(see||C.seen)C.last={x:S.x,y:S.y};
+ if((C.think-=dt)<=0){C.think=.3;
+  if(!C.last&&!C.way.length){const r=Math.random()<.5?roomAt(S.x,S.y):ROOMS[Math.random()*7|0];C.last={x:ox(r)+4.5,y:oy(r)+3.5}}
+  if(C.last)C.way=path(C,C.last,true)}
+ let step=4*CFG.day12Chase.pursuitSpeedMultiplier*dt;
+ while(step>0&&C.way.length){const n=C.way[0],d=dist(C,n);if(d<=step){C.x=n.x;C.y=n.y;step-=d;C.way.shift()}else{C.x+=(n.x-C.x)/d*step;C.y+=(n.y-C.y)/d*step;step=0}}
+ if(C.last&&!C.way.length)C.last=null;
+ const d=dist(C,S);
+ if(d<.7&&(!C.hid||C.seen))return end('Anda tertangkap','Gunawan merebut kamera sebelum Anda mencapai gerbang.');
+ if((C.beep-=dt)<=0&&d<14){C.beep=.2+d/12;const m=FLT.modes[FLT.displayFilterMode]||{};if(m.useAudioCueInstead!==false)tone(d<6?200:130,(C.x-S.x)/8,.12)}}
+function finish(){const n=count();end(n>=37?'Kasus terpecahkan':'Lolos, tetapi bukti belum lengkap',n>=37?'Tinta hijau, sepatu ukuran 43, buku kas ganda, dan rekaman telepon membuktikan Gunawan menggelapkan kas lalu membungkam Tuan Hendra sebelum audit.':`Anda membawa ${n} dari 37 foto. Jaksa belum bisa menuntut. Ulangi dari checkpoint sebelumnya.`)}
+function end(t,p){const b=[];if(cps[12])b.push(['Ulang pengejaran',()=>load(12)]);[10,7].forEach(d=>cps[d]&&b.push([`Ulang dari Hari ke-${d}`,()=>load(d)]));b.push(['Ulang kasus dari awal',newGame]);show(`<h2>${t}</h2><p>${p}</p>`,b)}
+
+/* ===== UI ===== */
+function show(html,btns){paused=true;keys={};const b=$('box');b.innerHTML=html;(btns||[['Tutup',close]]).forEach(([l,f])=>{const e=document.createElement('button');e.textContent=l;e.onclick=f;b.append(e)});$('dlg').style.display='flex';b.scrollTop=0}
+function close(){paused=false;$('dlg').style.display='none'}
+function say(t){$('msg').textContent=t;$('msg').style.display='block';msgT=5}
+let ac;function tone(f,pan,len){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;let n=o.connect(g);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));n=n.connect(p)}n.connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
+function drawMap(cv,full){const g=cv.getContext('2d'),s=cv.width/W;g.fillStyle='#14211f';g.fillRect(0,0,cv.width,cv.height);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!solid(x,y)){g.fillStyle=roomAt(x,y).from>day()?'#334':'#8a9a8c';g.fillRect(x*s,y*s,s+1,s+1)}
+ const dot=(p,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(p.x*s,p.y*s,r*s,0,7);g.fill()};
+ g.textAlign='center';g.font=`bold ${full?s*1.1:s*2.4}px sans-serif`;
+ ROOMS.forEach(r=>{const n=ITEMS.filter((it,i)=>it.r===r&&pending(it,i)).length,x=(r.id==='garden_gate'?15.5:r.c*10+5.5)*s,y=(r.r*8+4)*s;g.fillStyle='#fff';
+  if(full)g.fillText(r.from>day()?`${r.name} (Hari ${r.from})`:r.name,x,y);
+  if(!C&&n&&r.from<=day()&&CFG.mapSystem.showRemainingEvidenceHints){g.fillStyle='#ffd45e';g.fillText('✦'+n,x,y+(full?s*1.6:s))}});
+ dot(GATE,'#5fd38a',.8);if(C){if(!C.key)dot(KEY,'#ffd45e',.8);path(S,C.key?GATE:KEY,false).forEach(p=>dot(p,'#5fd38a',.2));if(dist(C,S)<9)dot(C,'#e0533a',.8)}
+ dot(S,'#fff',.7)}
+function openMap(){if(paused)return;show(`<h2>Peta rumah</h2><canvas width="620" height="500"></canvas><p>Putih: Anda. ✦: sisa bukti. Titik hijau: rute aman menuju tujuan.</p>`);drawMap($('box').querySelector('canvas'),true)}
+function gallery(){if(paused)return;const later=ITEMS.filter((it,i)=>!S.ph[i]&&it.d>day()).length;
+ show(`<h2>Foto Bukti: ${count()} / 37</h2><p>${later} bukti belum muncul. Sisa per ruangan terlihat di peta.</p>`+ROOMS.map(r=>`<h3>${r.name}</h3>`+ITEMS.map((it,i)=>it.r!==r?'':S.ph[i]?`<div class="pol"><b>${it.n}</b><br>${S.ph[i]}</div>`:`<div>Belum difoto${it.d>day()?' (muncul Hari '+it.d+')':': '+it.n}</div>`).join('')).join(''))}
+const ACT={shoot:()=>shoot(),use,map:openMap,gal:gallery,wait:()=>{if(!C&&!paused){say('Waktu berlalu.');advance()}},run:()=>runBtn=!runBtn};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ACT[b.dataset.a]();b.blur()});
+addEventListener('keydown',e=>{if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
+ if(paused){if(e.code==='Escape'||e.code===CFG.mapSystem.fullMapKey){if($('box').lastChild.textContent==='Tutup')close()}return}
+ keys[e.code]=true;if(e.repeat)return;const a={KeyF:'shoot',Space:'shoot',KeyE:'use',KeyG:'gal',KeyT:'wait',[CFG.mapSystem.fullMapKey]:'map'}[e.code];if(a)ACT[a]()});
+addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>keys={});
+const cv=$('game'),ctx=cv.getContext('2d');let T=32,cam={x:0,y:0};
+cv.onpointerdown=e=>shoot({x:e.clientX/T+cam.x,y:e.clientY/T+cam.y});
+const J=$('joy');function jm(e){const r=J.getBoundingClientRect();let x=(e.clientX-r.left-55)/40,y=(e.clientY-r.top-55)/40,l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};$('knob').style.transform=`translate(${joy.x*35}px,${joy.y*35}px)`}
+J.onpointerdown=e=>{J.setPointerCapture(e.pointerId);jm(e)};J.onpointermove=e=>{if(J.hasPointerCapture(e.pointerId))jm(e)};
+J.onpointerup=J.onpointercancel=()=>{joy={x:0,y:0};$('knob').style.transform=''};
+
+/* ===== LOOP ===== */
+function update(dt){if((msgT-=dt)<=0)$('msg').style.display='none';if(paused)return;
+ let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,y=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;
+ const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;
+ if(C&&C.hid)x=y=0;
+ const run=C&&(keys.ShiftLeft||keys.ShiftRight||runBtn)&&C.st>1&&(x||y);
+ if(C)C.st=Math.max(0,Math.min(CFG.day12Chase.playerSprintStamina,C.st+(run?-28:16)*dt));
+ const v=(run?6.2:4.2)*dt,free=(a,b)=>![[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]].some(o=>solid(a+o[0],b+o[1]));
+ if(free(S.x+x*v,S.y))S.x+=x*v;if(free(S.x,S.y+y*v))S.y+=y*v;
+ if(C)chase(dt)}
+function draw(){const w=innerWidth,h=innerHeight,q=devicePixelRatio||1;
+ if(cv.width!==Math.round(w*q)||cv.height!==Math.round(h*q)){cv.width=Math.round(w*q);cv.height=Math.round(h*q)}
+ T=Math.max(28,Math.min(48,Math.min(w/13,h/12)));cam={x:S.x-w/T/2,y:S.y-h/T/2};
+ ctx.setTransform(q,0,0,q,0,0);ctx.fillStyle='#14211f';ctx.fillRect(0,0,w,h);
+ const X=v=>(v-cam.x)*T,Y=v=>(v-cam.y)*T;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=doorAt(x,y),wall=solid(x,y);
+  ctx.fillStyle=d?(wall||d.bar>0?'#7a4b2b':'#c49a45'):wall?'#2e4a45':y>16?((x+y)%2?'#4f6b45':'#557349'):((x+y)%2?'#8b7355':'#937b5c');ctx.fillRect(X(x),Y(y),T+1,T+1)}
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ const text=(t,p,c,s=.7)=>{ctx.fillStyle=c;ctx.font=`bold ${T*s}px sans-serif`;ctx.fillText(t,X(p.x),Y(p.y))};
+ HIDE.forEach(p=>{ctx.fillStyle='#4a2f1d';ctx.fillRect(X(p.x)-T*.4,Y(p.y)-T*.45,T*.8,T*.9)});
+ if(!C)ITEMS.forEach((it,i)=>{if(pending(it,i)){text('✦',it,'#ffe08a',.9);if(dist(it,S)<3)text(it.n,{x:it.x,y:it.y-.7},'#fff',.35)}});
+ text('GERBANG',GATE,'#b8ffcf',.5);if(C&&!C.key)text('🔑',KEY,'#fff');
+ if(C&&C.delay<=0)text('🕴️',C,'#fff',.9);
+ text(C&&C.hid?'👀':'🕵️',S,'#fff',.9);
+ const L=GFX.lighting,a=Math.max(0,Math.min(.9,1-L.ambientLightLevel-.25*L.brightness));
+ if(GFX.graphics.vignette){const g=ctx.createRadialGradient(w/2,h/2,T*2*L.flashlightIntensity,w/2,h/2,T*7*L.flashlightIntensity);g.addColorStop(0,'#0000');g.addColorStop(1,`rgba(0,0,0,${a})`);ctx.fillStyle=g;ctx.fillRect(0,0,w,h)}
+ if(flash>0){flash-=.016;ctx.fillStyle=`rgba(255,255,255,${flash*2})`;ctx.fillRect(0,0,w,h)}
+ const ds=CFG.daySystem;
+ $('day').textContent=ds.hudFormat.replace('{day}',day())+' · '+(C?'Pengejaran':ds.phasesPerDay[S.p%3]);
+ let info=`Foto Bukti: ${CFG.evidenceSystem.counterFormat.replace('{collected}',count()).replace('{total}',37)} · ${roomAt(S.x,S.y).name}`;
+ if(C){const d=dist(C,S),dx=C.x-S.x,dy=C.y-S.y,arah=Math.abs(dx)>Math.abs(dy)?(dx>0?'➡️':'⬅️'):(dy>0?'⬇️':'⬆️');info=C.delay>0?`Ia datang dalam ${Math.ceil(C.delay)} dtk`:`${d<5?'⚠️ SANGAT DEKAT':d<10?'Dekat':'Jauh'} ${arah} ${d|0} m · Tenaga ${C.st|0} · Penahan ${C.bars}`}
+ $('stat').textContent=info;$('run').style.opacity=C?1:.4;$('run').style.background=runBtn?'var(--brass)':'';$('wait').style.opacity=C?.4:1;
+ $('mini').style.display=CFG.mapSystem.showMinimap?'':'none';drawMap($('mini'),false)}
+let prev=0;function loop(t){const dt=Math.min(.05,(t-prev)/1000||0);prev=t;update(dt);draw();requestAnimationFrame(loop)}
+
+/* ===== MUAT JSON (GitHub / lokal) ===== */
+function merge(a,b){for(const k in b)a[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]?merge(a[k],b[k]):b[k];return a}
+async function boot(){let base=new URLSearchParams(location.search).get('config')||'./';if(!base.endsWith('/'))base+='/';
+ for(const[f,o]of[['config.json',CFG],['graphics.json',GFX],['filter.json',FLT]])try{const r=await fetch(base+f,{cache:'no-store'});if(r.ok)merge(o,await r.json())}catch(e){console.warn(f+' memakai bawaan')}
+ (CFG.mapSystem.locations||[]).forEach(l=>{const r=ROOMS.find(r=>r.id===l.id);if(r){r.name=l.name;r.from=l.unlockedFromDay}});
+ build();newGame();requestAnimationFrame(loop)}
+boot();
+</script></body></html>

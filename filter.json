@@ -1,0 +1,4 @@
+{"version":"1.0.0","displayFilterMode":"censored_safe","modes":{
+"censored_safe":{"label":"Mode Tersensor / Aman","hideSensitiveVisuals":true,"replaceWithNeutralIndicator":true,"replacementText":"[Visual Disensor - Petunjuk TKP]","blurSensitiveOverlays":true,"hideFlashRedScreen":true,"useAudioCueInstead":true},
+"minimal_text":{"label":"Mode Teks Minimal","hideSensitiveVisuals":true,"replaceWithNeutralIndicator":true,"replacementText":"[Area Petunjuk]","blurSensitiveOverlays":false,"hideFlashRedScreen":true,"useAudioCueInstead":false}},
+"autoFilterRules":{"enabled":true,"triggerOnContentTag":"sensitive_scene_flag","action":"apply_active_mode","lockInCensoredSafe":true}}

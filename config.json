@@ -1,0 +1,12 @@
+{"caseTitle":"Misteri 12 Hari di Rumah Tua","version":"1.0.0",
+"daySystem":{"startDay":1,"maxDays":12,"hudFormat":"Hari ke: {day}","advanceOnAction":true,"phasesPerDay":["Pagi","Sore","Malam"]},
+"evidenceSystem":{"totalRequiredPhotos":37,"counterFormat":"{collected} / {total}","allowRetake":true,"categories":["Dokumen & Catatan","Benda & Jejak TKP","Lingkungan & Waktu","Petunjuk Pelarian"]},
+"mapSystem":{"showMinimap":true,"fullMapKey":"KeyM","showRemainingEvidenceHints":true,"locations":[
+{"id":"foyer","name":"Ruang Tamu","unlockedFromDay":1,"evidenceCount":5},
+{"id":"study","name":"Ruang Kerja","unlockedFromDay":1,"evidenceCount":6},
+{"id":"kitchen","name":"Dapur","unlockedFromDay":2,"evidenceCount":5},
+{"id":"archive","name":"Ruang Arsip","unlockedFromDay":3,"evidenceCount":6},
+{"id":"upstairs_hall","name":"Lorong Atas","unlockedFromDay":4,"evidenceCount":5},
+{"id":"storage","name":"Gudang","unlockedFromDay":5,"evidenceCount":5},
+{"id":"garden_gate","name":"Taman & Gerbang Utama","unlockedFromDay":1,"evidenceCount":5}]},
+"day12Chase":{"triggerDay":12,"enabled":true,"pursuitSpeedMultiplier":1.15,"playerSprintStamina":100,"hidingSpotsEnabled":true,"escapeTargetLocationId":"garden_gate","alertIndicator":"proximity_and_audio"}}

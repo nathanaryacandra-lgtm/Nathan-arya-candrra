@@ -1,0 +1,4 @@
+{"version":"1.0.0",
+"lighting":{"brightness":1.0,"gamma":2.2,"exposure":0.0,"contrast":1.0,"flashlightIntensity":1.25,"flashlightConeAngle":52,"ambientLightLevel":0.25,"fogDensity":0.18,"dynamicShadows":true},
+"graphics":{"qualityPreset":"medium","resolutionScale":0.85,"textureQuality":"medium","antiAliasing":"fxaa","postProcessing":true,"bloom":true,"vignette":true,"targetFps":60,"vsync":true},
+"sensitivity":{"mouseLookSensitivity":1.0,"touchLookSensitivity":1.25,"cameraAimSensitivity":0.8,"mapPanSensitivity":1.0,"invertYAxis":false,"smoothCamera":true,"cameraSmoothingFactor":0.12}}
